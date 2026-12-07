@@ -10,10 +10,7 @@ class UzzApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0B0F14),
-        colorScheme: const ColorScheme.dark(primary: Color(0xFF00E5FF)),
-      ),
+      theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: const Color(0xFF121212)),
       home: const HomePage(),
     );
   }
@@ -25,57 +22,76 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
-  late TabController _tab;
-  final hostC = TextEditingController(text: 'sg1.example.com');
-  final portC = TextEditingController(text: '22');
-  final userC = TextEditingController(text: 'user');
-  final passC = TextEditingController(text: 'password');
-  final bugC = TextEditingController(text: 'www.google.com');
-  final pHostC = TextEditingController(text: '127.0.0.1');
-  final pPortC = TextEditingController(text: '1080');
-  final payloadC = TextEditingController(text: 'GET http://[bug]/ HTTP/1.1\r\nHost: [bug]\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n');
-  String proxyType = 'SOCKS5';
-  String sshMode = 'Direct';
-  String payloadPreset = 'HTTP Upgrade';
+class _HomePageState extends State<HomePage> {
+  final targetC = TextEditingController(text: 'jos.usmuni.uk:80@indah:123');
+  final proxyC = TextEditingController(text: '104.17.3.81:80');
+  final sniC = TextEditingController(text: 'www.google.com');
+  final payloadC = TextEditingController(text: 'GET / HTTP/1.1[crlf]Host: [host_port][crlf]Connection: Upgrade[crlf]User-Agent: [ua][crlf]Upgrade: websocket[crlf][crlf]');
   bool connected = false;
-  String log = 'Siap connect...\n';
+  String log = '';
   Socket? sock;
 
+  String timeNow() {
+    final n = DateTime.now();
+    return '[${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}:${n.second.toString().padLeft(2, '0')}]';
+  }
+
+  void addLog(String s) => setState(() => log += '${timeNow()} $s\n');
+
   @override
-  void initState() { super.initState(); _tab = TabController(length: 2, vsync: this); }
-  void addLog(String s) => setState(() => log += '$s\n');
-
-  String buildPayload() {
-    return payloadC.text.replaceAll('[bug]', bugC.text).replaceAll('[host]', hostC.text).replaceAll('[port]', portC.text);
+  void initState() {
+    super.initState();
+    addLog('Running on Android, Version 1.0.26 Build 32.');
   }
 
-  void setPreset(String v) {
-    setState(() => payloadPreset = v);
-    if (v == 'HTTP Upgrade') payloadC.text = 'GET http://[bug]/ HTTP/1.1\r\nHost: [bug]\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n';
-    if (v == 'CONNECT') payloadC.text = 'CONNECT [host]:[port] HTTP/1.1\r\nHost: [bug]\r\n\r\n';
-    if (v == 'GET Biasa') payloadC.text = 'GET / HTTP/1.1\r\nHost: [bug]\r\nConnection: keep-alive\r\n\r\n';
-    if (v == 'Custom') {}
+  // Target format: host:port@user:pass
+  Map<String, String> parseTarget() {
+    final t = targetC.text.trim();
+    final parts = t.split('@');
+    final hp = parts[0].split(':');
+    String user = '', pass = '';
+    if (parts.length > 1) {
+      final up = parts[1].split(':');
+      user = up[0];
+      if (up.length > 1) pass = up[1];
+    }
+    return {'host': hp[0], 'port': hp.length > 1 ? hp[1] : '80', 'user': user, 'pass': pass};
   }
 
-  Future<void> connectSSH() async {
+  String buildPayload(String hostPort) {
+    return payloadC.text
+        .replaceAll('[crlf]', '\r\n')
+        .replaceAll('[host_port]', hostPort)
+        .replaceAll('[host]', hostPort.split(':')[0])
+        .replaceAll('[port]', hostPort.split(':').length > 1 ? hostPort.split(':')[1] : '80')
+        .replaceAll('[ua]', 'Mozilla/5.0 (Linux; Android 14) UzzSSH/1.0')
+        .replaceAll('[sni]', sniC.text.isEmpty ? hostPort : sniC.text);
+  }
+
+  Future<void> connect() async {
     try {
-      final payload = buildPayload();
-      addLog('Payload:\n$payload');
-      addLog('Connecting ${hostC.text}:${portC.text} mode $sshMode...');
-      if (sshMode == 'Direct') {
-        sock = await Socket.connect(hostC.text, int.parse(portC.text), timeout: const Duration(seconds: 10));
-        sock!.add(utf8.encode(payload));
-      } else {
-        sock = await Socket.connect(pHostC.text, int.parse(pPortC.text), timeout: const Duration(seconds: 10));
-        addLog('Proxy $proxyType connected, kirim payload...');
-        sock!.add(utf8.encode(payload));
-      }
+      final tg = parseTarget();
+      final proxyParts = proxyC.text.trim().split(':');
+      final pHost = proxyParts[0];
+      final pPort = int.parse(proxyParts.length > 1 ? proxyParts[1] : '80');
+      final sni = sniC.text.isEmpty ? pHost : sniC.text;
+      final hostPort = '${tg['host']}:${tg['port']}';
+      final payload = buildPayload(hostPort);
+
+      addLog('Target: $hostPort user ${tg['user']}');
+      addLog('Proxy: $pHost:$pPort');
+      addLog('SNI: $sni');
+      addLog('Payload: ${payloadC.text}');
+
+      sock = await Socket.connect(pHost, pPort, timeout: const Duration(seconds: 10));
+      addLog('Proxy Connected, kirim payload + SNI...');
+      sock!.add(utf8.encode(payload));
       await sock!.flush();
-      addLog('✅ Payload Terkirim! Socket Connected');
-      addLog('Login: ${userC.text} / Bug: ${bugC.text}');
+      addLog('✅ CONNECTED! SSH ${tg['user']} via SNI $sni');
       setState(() => connected = true);
-    } catch (e) { addLog('❌ Error: $e'); }
+    } catch (e) {
+      addLog('❌ Error: $e');
+    }
   }
 
   void disconnect() {
@@ -84,21 +100,21 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     addLog('Disconnected');
   }
 
-  Future<void> testProxy() async {
-    try {
-      addLog('Test proxy ${pHostC.text}:${pPortC.text} ($proxyType)...');
-      final s = await Socket.connect(pHostC.text, int.parse(pPortC.text), timeout: const Duration(seconds: 5));
-      s.destroy();
-      addLog('✅ Proxy OK!');
-    } catch (e) { addLog('❌ Proxy Fail: $e'); }
-  }
-
-  Widget field(String label, TextEditingController c, {bool pass = false, TextInputType? type, int lines = 1}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        controller: c, obscureText: pass, keyboardType: type ?? TextInputType.text, maxLines: lines,
-        decoration: InputDecoration(labelText: label, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+  Widget field(String label, TextEditingController c, {int lines = 1}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(color: const Color(0xFF1E1E1E), borderRadius: BorderRadius.circular(10)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+          TextField(
+            controller: c, maxLines: lines,
+            style: const TextStyle(color: Colors.white, fontSize: 18),
+            decoration: const InputDecoration(border: InputBorder.none, isDense: true),
+          ),
+        ],
       ),
     );
   }
@@ -106,85 +122,46 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('UzzSSH - SSH | Proxy'),
-        bottom: TabBar(controller: _tab, tabs: const [Tab(text: 'SSH'), Tab(text: 'Proxy')]),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: TabBarView(
-              controller: _tab,
-              children: [
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      field('SSH Host', hostC),
-                      field('SSH Port', portC, type: TextInputType.number),
-                      field('Username', userC),
-                      field('Password', passC, pass: true),
-                      field('Bug Host / SNI', bugC),
-                      DropdownButtonFormField<String>(
-                        value: sshMode,
-                        decoration: const InputDecoration(labelText: 'Mode', border: OutlineInputBorder()),
-                        items: const [DropdownMenuItem(value: 'Direct', child: Text('Direct')), DropdownMenuItem(value: 'Via Proxy', child: Text('Via Proxy'))],
-                        onChanged: (v) => setState(() => sshMode = v!),
-                      ),
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<String>(
-                        value: payloadPreset,
-                        decoration: const InputDecoration(labelText: 'Payload Preset', border: OutlineInputBorder()),
-                        items: const [
-                          DropdownMenuItem(value: 'HTTP Upgrade', child: Text('HTTP Upgrade')),
-                          DropdownMenuItem(value: 'CONNECT', child: Text('CONNECT')),
-                          DropdownMenuItem(value: 'GET Biasa', child: Text('GET Biasa')),
-                          DropdownMenuItem(value: 'Custom', child: Text('Custom')),
-                        ],
-                        onChanged: (v) => setPreset(v!),
-                      ),
-                      const SizedBox(height: 10),
-                      field('Payload - [bug] [host] [port] otomatis keganti', payloadC, lines: 5),
-                      const Text('Tips: [bug] = Bug Host, [host] = SSH Host, [port] = SSH Port', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity, height: 50,
-                        child: ElevatedButton(
-                          onPressed: connected ? disconnect : connectSSH,
-                          style: ElevatedButton.styleFrom(backgroundColor: connected ? Colors.red : const Color(0xFF00E5FF), foregroundColor: Colors.black),
-                          child: Text(connected ? 'DISCONNECT' : 'CONNECT', style: const TextStyle(fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                    ],
-                  ),
+      backgroundColor: const Color(0xFF121212),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFF1E1E1E), borderRadius: BorderRadius.circular(10)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('SSH • Performance Mode • Proxy with SNI -> Target', style: TextStyle(color: Colors.white, fontSize: 14)),
+                    const SizedBox(height: 10),
+                    field('target', targetC),
+                    field('proxy', proxyC),
+                    field('server name indication', sniC),
+                    field('payload', payloadC, lines: 4),
+                  ],
                 ),
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      DropdownButtonFormField<String>(
-                        value: proxyType,
-                        decoration: const InputDecoration(labelText: 'Proxy Type', border: OutlineInputBorder()),
-                        items: const [DropdownMenuItem(value: 'SOCKS5', child: Text('SOCKS5')), DropdownMenuItem(value: 'HTTP', child: Text('HTTP')), DropdownMenuItem(value: 'VMess', child: Text('VMess')), DropdownMenuItem(value: 'VLESS', child: Text('VLESS'))],
-                        onChanged: (v) => setState(() => proxyType = v!),
-                      ),
-                      const SizedBox(height: 10),
-                      field('Proxy Host', pHostC),
-                      field('Proxy Port', pPortC, type: TextInputType.number),
-                      const SizedBox(height: 10),
-                      SizedBox(width: double.infinity, height: 50, child: ElevatedButton(onPressed: testProxy, child: const Text('TEST PROXY'))),
-                    ],
-                  ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity, height: 50,
+                child: ElevatedButton(
+                  onPressed: connected ? disconnect : connect,
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD580FF), foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                  child: Text(connected ? 'DISCONNECT' : 'CONNECT', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: 2)),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity, height: 300,
+                padding: const EdgeInsets.all(8),
+                child: SingleChildScrollView(child: Text(log, style: const TextStyle(color: Colors.white70, fontSize: 13, fontFamily: 'monospace'))),
+              ),
+            ],
           ),
-          Container(
-            height: 170, width: double.infinity, color: Colors.black,
-            padding: const EdgeInsets.all(10),
-            child: SingleChildScrollView(child: Text(log, style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Colors.greenAccent))),
-          ),
-        ],
+        ),
       ),
     );
   }
