@@ -8,6 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.27.4'
@@ -15,6 +19,7 @@ jobs:
           java-version: '17'
       - run: flutter pub get
       - run: flutter create . --org com.uzzssh.app --project-name uzzssh --platforms android
+      - run: sed -i "s/gradle-.*-all.zip/gradle-8.10.2-all.zip/" android/gradle/wrapper/gradle-wrapper.properties
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
