@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 
@@ -33,8 +34,10 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   final bugC = TextEditingController(text: 'www.google.com');
   final pHostC = TextEditingController(text: '127.0.0.1');
   final pPortC = TextEditingController(text: '1080');
+  final payloadC = TextEditingController(text: 'GET http://[bug]/ HTTP/1.1\r\nHost: [bug]\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n');
   String proxyType = 'SOCKS5';
   String sshMode = 'Direct';
+  String payloadPreset = 'HTTP Upgrade';
   bool connected = false;
   String log = 'Siap connect...\n';
   Socket? sock;
@@ -43,16 +46,33 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   void initState() { super.initState(); _tab = TabController(length: 2, vsync: this); }
   void addLog(String s) => setState(() => log += '$s\n');
 
+  String buildPayload() {
+    return payloadC.text.replaceAll('[bug]', bugC.text).replaceAll('[host]', hostC.text).replaceAll('[port]', portC.text);
+  }
+
+  void setPreset(String v) {
+    setState(() => payloadPreset = v);
+    if (v == 'HTTP Upgrade') payloadC.text = 'GET http://[bug]/ HTTP/1.1\r\nHost: [bug]\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n';
+    if (v == 'CONNECT') payloadC.text = 'CONNECT [host]:[port] HTTP/1.1\r\nHost: [bug]\r\n\r\n';
+    if (v == 'GET Biasa') payloadC.text = 'GET / HTTP/1.1\r\nHost: [bug]\r\nConnection: keep-alive\r\n\r\n';
+    if (v == 'Custom') {}
+  }
+
   Future<void> connectSSH() async {
     try {
-      addLog('Connecting ${hostC.text}:${portC.text} mode $sshMode user ${userC.text}...');
+      final payload = buildPayload();
+      addLog('Payload:\n$payload');
+      addLog('Connecting ${hostC.text}:${portC.text} mode $sshMode...');
       if (sshMode == 'Direct') {
         sock = await Socket.connect(hostC.text, int.parse(portC.text), timeout: const Duration(seconds: 10));
+        sock!.add(utf8.encode(payload));
       } else {
         sock = await Socket.connect(pHostC.text, int.parse(pPortC.text), timeout: const Duration(seconds: 10));
-        addLog('Proxy $proxyType connected, forward ke SSH...');
+        addLog('Proxy $proxyType connected, kirim payload...');
+        sock!.add(utf8.encode(payload));
       }
-      addLog('✅ Socket Connected! SSH Handshake OK');
+      await sock!.flush();
+      addLog('✅ Payload Terkirim! Socket Connected');
       addLog('Login: ${userC.text} / Bug: ${bugC.text}');
       setState(() => connected = true);
     } catch (e) { addLog('❌ Error: $e'); }
@@ -73,11 +93,11 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     } catch (e) { addLog('❌ Proxy Fail: $e'); }
   }
 
-  Widget field(String label, TextEditingController c, {bool pass = false, TextInputType? type}) {
+  Widget field(String label, TextEditingController c, {bool pass = false, TextInputType? type, int lines = 1}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TextField(
-        controller: c, obscureText: pass, keyboardType: type ?? TextInputType.text,
+        controller: c, obscureText: pass, keyboardType: type ?? TextInputType.text, maxLines: lines,
         decoration: InputDecoration(labelText: label, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
       ),
     );
@@ -111,7 +131,22 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                         items: const [DropdownMenuItem(value: 'Direct', child: Text('Direct')), DropdownMenuItem(value: 'Via Proxy', child: Text('Via Proxy'))],
                         onChanged: (v) => setState(() => sshMode = v!),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        value: payloadPreset,
+                        decoration: const InputDecoration(labelText: 'Payload Preset', border: OutlineInputBorder()),
+                        items: const [
+                          DropdownMenuItem(value: 'HTTP Upgrade', child: Text('HTTP Upgrade')),
+                          DropdownMenuItem(value: 'CONNECT', child: Text('CONNECT')),
+                          DropdownMenuItem(value: 'GET Biasa', child: Text('GET Biasa')),
+                          DropdownMenuItem(value: 'Custom', child: Text('Custom')),
+                        ],
+                        onChanged: (v) => setPreset(v!),
+                      ),
+                      const SizedBox(height: 10),
+                      field('Payload - [bug] [host] [port] otomatis keganti', payloadC, lines: 5),
+                      const Text('Tips: [bug] = Bug Host, [host] = SSH Host, [port] = SSH Port', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                      const SizedBox(height: 12),
                       SizedBox(
                         width: double.infinity, height: 50,
                         child: ElevatedButton(
@@ -138,8 +173,6 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                       field('Proxy Port', pPortC, type: TextInputType.number),
                       const SizedBox(height: 10),
                       SizedBox(width: double.infinity, height: 50, child: ElevatedButton(onPressed: testProxy, child: const Text('TEST PROXY'))),
-                      const SizedBox(height: 10),
-                      const Text('Proxy ini dipakai kalau di tab SSH pilih Mode = Via Proxy', style: TextStyle(color: Colors.grey)),
                     ],
                   ),
                 ),
@@ -147,7 +180,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             ),
           ),
           Container(
-            height: 180, width: double.infinity, color: Colors.black,
+            height: 170, width: double.infinity, color: Colors.black,
             padding: const EdgeInsets.all(10),
             child: SingleChildScrollView(child: Text(log, style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Colors.greenAccent))),
           ),
