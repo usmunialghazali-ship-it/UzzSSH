@@ -104,6 +104,15 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _btn(String t, Color c, VoidCallback f, {bool dark = false}) {
+  return SizedBox(
+    width: double.infinity,
+    child: ElevatedButton(
+      onPressed: f,
+      style: ElevatedButton.styleFrom(backgroundColor: c),
+      child: Text(t, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+    ),
+  );
+  }
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton(
