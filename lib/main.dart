@@ -21,11 +21,12 @@ class MyApp extends StatelessWidget {
 }
 
 class SshConfig {
-  String name, host, username, password, payload, bug;
-  int port;
-  SshConfig({required this.name, required this.host, required this.port, required this.username, required this.password, this.payload = '', this.bug = ''});
-  Map<String, dynamic> toJson() => {'name': name, 'host': host, 'port': port, 'username': username, 'password': password, 'payload': payload, 'bug': bug};
-  factory SshConfig.fromJson(Map<String, dynamic> j) => SshConfig(name: j['name'] ?? '', host: j['host'] ?? '', port: j['port'] ?? 22, username: j['username'] ?? '', password: j['password'] ?? '', payload: j['payload'] ?? '', bug: j['bug'] ?? '');
+  String name, host, username, password, payload, bug, proxyHost;
+  int port, proxyPort;
+  bool slowDns, useCustom;
+  SshConfig({required this.name, required this.host, required this.port, required this.username, required this.password, this.payload = '', this.bug = '', this.proxyHost = '', this.proxyPort = 8080, this.slowDns = false, this.useCustom = false});
+  Map<String, dynamic> toJson() => {'name': name, 'host': host, 'port': port, 'username': username, 'password': password, 'payload': payload, 'bug': bug, 'proxyHost': proxyHost, 'proxyPort': proxyPort, 'slowDns': slowDns, 'useCustom': useCustom};
+  factory SshConfig.fromJson(Map<String, dynamic> j) => SshConfig(name: j['name'] ?? '', host: j['host'] ?? '', port: j['port'] ?? 22, username: j['username'] ?? '', password: j['password'] ?? '', payload: j['payload'] ?? '', bug: j['bug'] ?? '', proxyHost: j['proxyHost'] ?? '', proxyPort: j['proxyPort'] ?? 8080, slowDns: j['slowDns'] ?? false, useCustom: j['useCustom'] ?? false);
   String expandPayload() => payload.replaceAll('[host]', host).replaceAll('[bug]', bug).replaceAll('[port]', port.toString());
 }
 
@@ -91,7 +92,7 @@ class _HomePageState extends State<HomePage> {
     addLog('Ping: $pingMs ms');
   }
 
-  Future<void> showConfigDialog({SshConfig? edit, int? index}) async {
+    Future<void> showConfigDialog({SshConfig? edit, int? index}) async {
     final n = TextEditingController(text: edit?.name ?? '');
     final h = TextEditingController(text: edit?.host ?? '');
     final p = TextEditingController(text: edit == null ? '22' : edit.port.toString());
@@ -99,34 +100,56 @@ class _HomePageState extends State<HomePage> {
     final pw = TextEditingController(text: edit?.password ?? '');
     final pl = TextEditingController(text: edit?.payload ?? '');
     final b = TextEditingController(text: edit?.bug ?? '');
+    final ph = TextEditingController(text: edit?.proxyHost ?? '');
+    final pp = TextEditingController(text: edit == null ? '8080' : edit.proxyPort.toString());
+    String metode = 'SSH';
+    bool slow = edit?.slowDns ?? false;
+    bool custom = edit?.useCustom ?? false;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(edit == null ? 'BUAT CONFIG' : 'EDIT CONFIG'),
-        content: SingleChildScrollView(
-          child: Column(children: [
-            TextField(controller: n, decoration: const InputDecoration(labelText: 'Nama')),
-            TextField(controller: h, decoration: const InputDecoration(labelText: 'Host')),
-            TextField(controller: p, decoration: const InputDecoration(labelText: 'Port'), keyboardType: TextInputType.number),
-            TextField(controller: u, decoration: const InputDecoration(labelText: 'Username')),
-            TextField(controller: pw, decoration: const InputDecoration(labelText: 'Password')),
-            TextField(controller: b, decoration: const InputDecoration(labelText: 'Bug / SNI')),
-            TextField(controller: pl, decoration: const InputDecoration(labelText: 'Payload')),
-          ]),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(edit == null ? 'BUAT CONFIG' : 'EDIT CONFIG'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: n, decoration: const InputDecoration(labelText: 'Nama config')),
+                const SizedBox(height: 8),
+                DropdownButton<String>(
+                  isExpanded: true, value: metode,
+                  items: const [DropdownMenuItem(value: 'SSH', child: Text('SSH')), DropdownMenuItem(value: 'VLESS', child: Text('VLESS')), DropdownMenuItem(value: 'VMESS', child: Text('VMESS'))],
+                  onChanged: (v) => setD(() => metode = v ?? 'SSH'),
+                ),
+                TextField(controller: h, decoration: const InputDecoration(labelText: 'Host SSH')),
+                TextField(controller: p, decoration: const InputDecoration(labelText: 'Port'), keyboardType: TextInputType.number),
+                TextField(controller: u, decoration: const InputDecoration(labelText: 'Username / UUID')),
+                TextField(controller: pw, decoration: const InputDecoration(labelText: 'Password')),
+                CheckboxListTile(value: slow, title: const Text('Transport SlowDNS'), onChanged: (v) => setD(() => slow = v ?? false)),
+                CheckboxListTile(value: custom, title: const Text('Gunakan payload dan proxy kustom'), onChanged: (v) => setD(() => custom = v ?? false)),
+                if (custom) ...[
+                  TextField(controller: pl, decoration: const InputDecoration(labelText: 'Payload (bug host)')),
+                  TextField(controller: b, decoration: const InputDecoration(labelText: 'Bug / SNI')),
+                  TextField(controller: ph, decoration: const InputDecoration(labelText: 'Proxy / bug IP')),
+                  TextField(controller: pp, decoration: const InputDecoration(labelText: 'Port proxy'), keyboardType: TextInputType.number),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('BATAL')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('SIMPAN')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('BATAL')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('SIMPAN')),
-        ],
       ),
     );
     if (ok != true) return;
-    final c = SshConfig(name: n.text, host: h.text, port: int.tryParse(p.text) ?? 22, username: u.text, password: pw.text, payload: pl.text, bug: b.text);
+    final c = SshConfig(name: n.text, host: h.text, port: int.tryParse(p.text) ?? 22, username: u.text, password: pw.text, payload: pl.text, bug: b.text, proxyHost: ph.text, proxyPort: int.tryParse(pp.text) ?? 8080, slowDns: slow, useCustom: custom);
     setState(() {
       if (index != null) { configs[index] = c; } else { configs.add(c); selected = configs.length - 1; }
     });
-    addLog('Config ${c.name} disimpan.');
-  }
+    addLog('Config ${c.name} disimpan. Proxy: ${c.proxyHost}:${c.proxyPort} SlowDNS: $slow');
+    }
 
   Future<void> importConfig() async {
     final ctrl = TextEditingController();
