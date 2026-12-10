@@ -67,33 +67,79 @@ class _HomePageState extends State<HomePage> {
   void doPing() {
     setState(() => ping = '${30 + (DateTime.now().millisecond % 40)} ms');
     addLog('Ping: $ping');
-  }
 
-  void showForm({ServerConfig? edit, int? index}) {
+    void showForm({ServerConfig? edit, int? index, bool isEdit = false}) {
     final n = TextEditingController(text: edit?.name ?? '');
     final h = TextEditingController(text: edit?.host ?? '');
     final u = TextEditingController(text: edit?.username ?? '');
     final p = TextEditingController(text: edit?.password ?? '');
     final po = TextEditingController(text: edit?.port.toString() ?? '22');
-    showDialog(context: context, builder: (_) => AlertDialog(
-      backgroundColor: const Color(0xFF1A222D),
-      title: Text(edit == null ? 'Buat Server' : 'Edit Server'),
-      content: SingleChildScrollView(child: Column(children: [
-        for (var e in [(n, 'Nama, cth: INDAH [SSH]'), (h, 'Host'), (po, 'Port'), (u, 'Username'), (p, 'Password')])
-          Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(controller: e.$1, decoration: InputDecoration(labelText: e.$2, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))))),
+    final payloadC = TextEditingController(text: edit?.payload ?? '');
+    final proxyIpC = TextEditingController(text: edit?.proxyIp ?? '');
+    final proxyPortC = TextEditingController(text: edit?.proxyPort ?? '443');
+    String metode = 'SSH';
+    bool slowDns = false;
+    bool customPayload = false;
+    showDialog(context: context, builder: (_) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+      backgroundColor: const Color(0xFF2A3542),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      title: Text(isEdit ? 'Edit Config' : 'Buat Config', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+      content: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Nama config', style: TextStyle(color: Colors.white54, fontSize: 13)),
+        const SizedBox(height: 6),
+        _field(n, 'misal: Toko-1'),
+        const SizedBox(height: 12),
+        const Text('Metode koneksi', style: TextStyle(color: Colors.white54, fontSize: 13)),
+        const SizedBox(height: 6),
+        Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14), decoration: const BoxDecoration(color: Color(0xFF1A222D)), child: DropdownButtonHideUnderline(child: DropdownButton<String>(value: metode, dropdownColor: const Color(0xFF1A222D), isDense: true, items: const [DropdownMenuItem(value: 'SSH', child: Text('SSH')), DropdownMenuItem(value: 'V2Ray', child: Text('V2Ray')), DropdownMenuItem(value: 'Trojan', child: Text('Trojan'))], onChanged: (v) => setDialog(() => metode = v!)))),
+        const SizedBox(height: 12),
+        const Text('Host SSH / server', style: TextStyle(color: Colors.white54, fontSize: 13)),
+        const SizedBox(height: 6),
+        _field(h, 'misal: 103.150.xx.xx'),
+        const SizedBox(height: 12),
+        const Text('Port', style: TextStyle(color: Colors.white54, fontSize: 13)),
+        const SizedBox(height: 6),
+        _field(po, '22 / 443 / 80', num: true),
+        const SizedBox(height: 12),
+        const Text('Username / UUID', style: TextStyle(color: Colors.white54, fontSize: 13)),
+        const SizedBox(height: 6),
+        _field(u, 'username SSH atau UUID V2Ray'),
+        const SizedBox(height: 12),
+        const Text('Password', style: TextStyle(color: Colors.white54, fontSize: 13)),
+        const SizedBox(height: 6),
+        _field(p, 'password SSH', pass: true),
+        const SizedBox(height: 12),
+        CheckboxListTile(value: slowDns, onChanged: (v) => setDialog(() => slowDns = v!), title: const Text('Transport SlowDNS (tunnel DNS)', style: TextStyle(fontSize: 13)), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, activeColor: Colors.green),
+        CheckboxListTile(value: customPayload, onChanged: (v) => setDialog(() => customPayload = v!), title: const Text('Gunakan payload dan proxy kustom', style: TextStyle(fontSize: 13)), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, activeColor: Colors.green),
+        if (customPayload) ...[
+          const Text('Payload (bug host)', style: TextStyle(color: Colors.white54, fontSize: 13)),
+          const SizedBox(height: 6),
+          TextField(controller: payloadC, maxLines: 4, decoration: const InputDecoration(hintText: '[method] / HTTP/1.1[crlf]Host: bug.com[crlf]User-Agent: [ua][crlf][crlf]', hintStyle: TextStyle(color: Colors.white54, fontSize: 12), filled: true, fillColor: Color(0xFF1A222D), border: InputBorder.none, contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14))),
+          const SizedBox(height: 12),
+          Row(children: [
+            const Expanded(child: Text('Proxy / bug IP', style: TextStyle(color: Colors.white54, fontSize: 13))),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Port proxy', style: TextStyle(color: Colors.white54, fontSize: 13))),
+          ]),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: _field(proxyIpC, 'IP bug / proxy')),
+            const SizedBox(width: 8),
+            Expanded(child: _field(proxyPortC, '443 / 80', num: true)),
+          ]),
+        ],
       ])),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
-        ElevatedButton(onPressed: () {
-          final s = ServerConfig(name: n.text.isEmpty ? 'SERVER' : n.text, host: h.text, port: int.tryParse(po.text) ?? 22, username: u.text, password: p.text);
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('BATAL', style: TextStyle(color: Color(0xFF2ECC71), fontWeight: FontWeight.bold))),
+        TextButton(onPressed: () {
+          final s = ServerConfig(name: n.text.isEmpty ? 'Toko-1' : n.text, host: h.text, port: int.tryParse(po.text) ?? 22, username: u.text, password: p.text, payload: payloadC.text, proxyIp: proxyIpC.text, proxyPort: proxyPortC.text);
           setState(() { if (index == null) { servers.add(s); selected = servers.length - 1; } else { servers[index] = s; } });
           Navigator.pop(context);
-          addLog(edit == null ? 'Server ${s.name} dibuat' : 'Server ${s.name} diupdate');
-        }, child: const Text('Simpan')),
+          addLog(isEdit ? 'Config ${s.name} diupdate' : 'Config ${s.name} disimpan - Payload: ${customPayload ? "ON" : "OFF"}');
+        }, child: const Text('SIMPAN', style: TextStyle(color: Color(0xFF2ECC71), fontWeight: FontWeight.bold))),
       ],
-    ));
-  }
-
+    )));
+    }
   @override
   Widget build(BuildContext context) {
     final srv = servers[selected];
