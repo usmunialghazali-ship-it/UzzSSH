@@ -20,8 +20,9 @@ class UzzSshApp extends StatelessWidget {
 
 class ServerConfig {
   String name, host, username, password;
+  String payload, proxyIp, proxyPort;
   int port;
-  ServerConfig({required this.name, required this.host, this.port = 22, required this.username, required this.password});
+  ServerConfig({required this.name, required this.host, this.port = 22, required this.username, required this.password, this.payload = '', this.proxyIp = '', this.proxyPort = '443'});
 }
 
 class HomePage extends StatefulWidget {
@@ -31,9 +32,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  List<ServerConfig> servers = [
-    ServerConfig(name: 'INDAH [SSH]', host: 'indah.example.com', username: 'user', password: 'pass'),
-  ];
+    List<ServerConfig> servers = [];
   int selected = 0;
   bool connected = false;
   bool autoPing = true;
