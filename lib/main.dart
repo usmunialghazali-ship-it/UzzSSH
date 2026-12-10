@@ -93,4 +93,75 @@ class _HomePageState extends State<HomePage> {
   Timer? timer;
   final rnd = Random();
 
-  void addLog(String
+    void addLog(String s) {
+    setState(() {
+      log = '${DateTime.now().toString().substring(11, 19)} $s\n$log';
+    });
+  }
+
+  void connect() {
+    final c = configs[selected];
+    setState(() {
+      connected = true;
+      status = 'TERHUBUNG - ${c.name}';
+      seconds = 0;
+    });
+    addLog('Menghubungkan ke ${c.host}:${c.port}...');
+    addLog('Payload: ${c.expandPayload()}');
+    addLog('Terhubung!');
+    timer?.cancel();
+    timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      setState(() {
+        seconds++;
+        pingMs = 20 + rnd.nextInt(80);
+        down = 1 + rnd.nextDouble() * 5;
+        up = 0.5 + rnd.nextDouble() * 2;
+      });
+    });
+  }
+
+  void disconnect() {
+    timer?.cancel();
+    setState(() {
+      connected = false;
+      status = 'TIDAK TERHUBUNG';
+    });
+    addLog('Terputus.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = configs[selected];
+    return Scaffold(
+      appBar: AppBar(title: const Text('SSH Injector')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(status, style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text('Ping: ${pingMs.toInt()} ms | Down: ${down.toStringAsFixed(1)} Mbps | Up: ${up.toStringAsFixed(1)} Mbps'),
+            Text('Durasi: $seconds detik'),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: connected ? disconnect : connect,
+              child: Text(connected ? 'DISCONNECT' : 'CONNECT'),
+            ),
+            const SizedBox(height: 8),
+            Text('Config: ${c.name} - ${c.host}:${c.port}'),
+            const SizedBox(height: 16),
+            const Text('LOG:', style: TextStyle(fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                color: Colors.black12,
+                child: SingleChildScrollView(child: Text(log)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
