@@ -161,7 +161,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(width: 8),
             Expanded(child: _btn('IMPORT', const Color(0xFF7C4DFF), () { addLog('Import: paste link ssh://user:pass@host:port'); })),
             const SizedBox(width: 8),
-            Expanded(child: _btn('EDIT', const Color(0xFF2A3542), () => showForm(edit: srv, index: selected), dark: true)),
+            Expanded(child: _btn('EDIT', const Color(0xFF2A3542), () => showForm(edit: srv, index: selected,isEdit : true),
             const SizedBox(width: 8),
             Expanded(child: _btn('HAPUS', const Color(0xFF2A3542), () { setState(() { if (servers.length > 1) { servers.removeAt(selected); selected = 0; } }); }, dark: true, redText: true)),
           ]),
