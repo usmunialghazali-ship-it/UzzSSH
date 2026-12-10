@@ -140,6 +140,7 @@ class _HomePageState extends State<HomePage> {
       ],
     )));
     }
+  Widget _btn(String t, Color c, VoidCallback f, {bool dark = false, bool redText = false}) => SizedBox(height: 38, child: ElevatedButton(onPressed: f, style: ElevatedButton.styleFrom(backgroundColor: c, padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), child: Text(t, style: TextStyle(color: redText ? Colors.red[300] : (dark ? Colors.white70 : Colors.white), fontWeight: FontWeight.bold, fontSize: 12))));
   @override
   Widget build(BuildContext context) {
     final srv = servers[selected];
@@ -184,7 +185,5 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _btn(String t, Color c, VoidCallback f, {bool dark = false, bool redText = false}) => SizedBox(height: 38, child: ElevatedButton(onPressed: f, style: ElevatedButton.styleFrom(backgroundColor: c, padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), child: Text(t, style: TextStyle(color: redText ? Colors.red[300] : (dark ? Colors.white70 : Colors.white), fontWeight: FontWeight.bold, fontSize: 12))));
   Widget _stat(String l, String v, {bool green = false, bool blue = false}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l, style: const TextStyle(color: Colors.white54, fontSize: 11)), Text(v, style: TextStyle(fontSize: 16, color: green ? Colors.green : blue ? Colors.blue : Colors.white)), Text('-', style: TextStyle(color: green ? Colors.green : blue ? Colors.blue : Colors.white))]);
-  Widget _smallBtn(String t, VoidCallback f) => ...
 }
