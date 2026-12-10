@@ -51,13 +51,15 @@ class SshConfig {
     return p;
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() {
+    return{
         'name': name, 'host': host, 'port': port,
         'username': username, 'password': password,
         'transport': transport, 'usePayload': usePayload,
         'payload': payload, 'proxyHost': proxyHost,
         'proxyPort': proxyPort,
       };
+  }
   factory SshConfig.fromJson(Map<String, dynamic> j) => SshConfig(
         name: j['name'] ?? '',
         host: j['host'] ?? '',
