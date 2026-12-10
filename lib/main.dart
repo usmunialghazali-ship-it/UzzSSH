@@ -149,8 +149,120 @@ class _HomePageState extends State<HomePage> {
       addLog('Import berhasil: ${c.name}');
     } catch (e) { addLog('Import gagal: $e'); }
   }
-
   void deleteConfig() {
     if (selected < 0) return;
-    setState(() { addLog('Hapus ${configs[selected].name}'); configs.removeAt(selected); selected = configs.isEmpty ? -1 : 0; });
+    final n = configs[selected].name;
+    setState(() {
+      configs.removeAt(selected);
+      selected = configs.isEmpty ? -1 : 0;
+    });
+    addLog('Hapus $n');
   }
+    @override
+  Widget build(BuildContext context) {
+    final c = selected >= 0 ? configs[selected] : null;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF1E8E3E),
+        title: const Text('KLMPK VPN'),
+        centerTitle: true,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('SERVER'),
+                    const SizedBox(height: 6),
+                    Text(c == null ? 'Belum ada config' : '${c.name} - ${c.host}'),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(child: ElevatedButton(onPressed: () => showConfigDialog(), child: const Text('BUAT'))),
+                        const SizedBox(width: 6),
+                        Expanded(child: ElevatedButton(onPressed: importConfig, child: const Text('IMPORT'))),
+                        const SizedBox(width: 6),
+                        Expanded(child: ElevatedButton(onPressed: selected < 0 ? null : () => showConfigDialog(edit: c, index: selected), child: const Text('EDIT'))),
+                        const SizedBox(width: 6),
+                        Expanded(child: ElevatedButton(onPressed: deleteConfig, child: const Text('HAPUS'))),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButton<int>(
+                      isExpanded: true,
+                      value: selected < 0 ? null : selected,
+                      hint: const Text('Pilih Server'),
+                      items: List.generate(configs.length, (i) => DropdownMenuItem(value: i, child: Text(configs[i].name))),
+                      onChanged: (v) => setState(() => selected = v ?? -1),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(status, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton(
+                onPressed: connected ? disconnect : connect,
+                child: Text(connected ? 'DISCONNECT' : 'CONNECT'),
+              ),
+            ),
+                        const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: _stat('DURASI', fmtDurasi())),
+                Expanded(child: _stat('PING', pingMs == 0 ? '-' : '$pingMs ms')),
+                Expanded(child: _stat('DOWNLOAD', connected ? '${down.toStringAsFixed(2)} Mbps' : '-')),
+                Expanded(child: _stat('UPLOAD', connected ? '${up.toStringAsFixed(2)} Mbps' : '-')),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Checkbox(value: autoPing, onChanged: (v) => setState(() => autoPing = v ?? true)),
+                const Text('Auto Ping'),
+                const Spacer(),
+                ElevatedButton(onPressed: pingNow, child: const Text('PING SEKARANG')),
+                const SizedBox(width: 6),
+                ElevatedButton(onPressed: () => setState(() => log = ''), child: const Text('BERSIHKAN LOG')),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text('LOG AKTIVITAS:'),
+            const SizedBox(height: 4),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                color: Colors.black,
+                child: SingleChildScrollView(child: Text(log.isEmpty ? 'Belum ada log...' : log)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stat(String label, String value) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            Text(label, style: const TextStyle(fontSize: 10)),
+            const SizedBox(height: 4),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+      ),
+    );
+  }
+}
